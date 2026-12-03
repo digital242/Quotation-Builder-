@@ -639,6 +639,29 @@ await test('multi-cover: solid top MRP + 10% for 2 covers (MS frame), + 30% for 
   eq(p('multiple cover 1200x600 b125 price 1 qty 1').price, 29661.5, 'a typed price never replaces the list price');
   eq(TD.checkLine('multiple manhole cover 1200x600 b125 qty 2').state, 'ready', 'no price needed when listed');
 });
+await test('added sizes: priced, parsed and worded like printed sizes; duplicates refused; removable', () => {
+  const T2 = loadCore(); // fresh copy so other tests keep the printed list only
+  let r = T2.addListSize({ prod: 'solid', shape: 'Square', a: 650, p: [8000, 8500, 13000, '', 22000, ''] });
+  ok(r.ok, r.error); eq(r.id, 's650'); ok(T2.isUserSize('solid', 's650'));
+  let l = T2.parseLine('solid top 650x650 b125 qty 3'); ok(l.ok, l.error); eq(l.price, 13000); eq(T2.defaultWording(l.item), '650mm X 650mm');
+  ok(/on request/.test(T2.parseLine('solid top 650x650 c250 qty 1').error), 'empty price = on request');
+  eq(T2.addListSize({ prod: 'solid', shape: 'Square', a: 600, p: [1] }).error, '600 × 600 mm is already in the Solid Top MHC price list.');
+  eq(T2.addListSize({ prod: 'aw', shape: 'Rectangular', a: 450, b: 600, p: [1] }).error, '450 × 600 mm is already in the Air & Water Tight price list.', 'either orientation');
+  ok(/at least one price/.test(T2.addListSize({ prod: 'recess', shape: 'Circular', a: 550, p: [] }).error));
+  ok(/not a number/.test(T2.addListSize({ prod: 'recess', shape: 'Circular', a: 550, p: ['abc'] }).error));
+  ok(/same: pick Square/.test(T2.addListSize({ prod: 'solid', shape: 'Rectangular', a: 700, b: 700, p: [1] }).error));
+  r = T2.addListSize({ prod: 'gully', shape: 'Rectangular', a: 700, b: 400, ow: 760, ol: 460, p: [6000, 6500, 7000, 8000, 9000, 99], q: [4000, 4500, 5000, 6000, 7000] });
+  ok(r.ok, r.error); eq(r.row[3][5], null, 'no E600 for gully covers');
+  l = T2.parseLine('water gully 760x460 c250 qty 2'); eq(l.price, 6000); eq(T2.defaultWording(l.item), '760mm W X 460mm L (out to out)');
+  l = T2.parseLine('water gully 700x400 c250 with frame qty 2'); eq(l.price, 8000); eq(T2.defaultWording(l.item), '700mm X 400mm');
+  ok(/out-to-out/.test(T2.addListSize({ prod: 'gully', shape: 'Square', a: 350, p: [1] }).error), 'gully needs the out-to-out size');
+  ok(T2.addListSize({ prod: 'tank', shape: 'Circular', a: 900, p: [9000] }).ok); eq(T2.parseLine('tank 900 qty 1').price, 9000);
+  ok(T2.addListSize({ prod: 'fuel', shape: 'Square', a: 750, p: [1, 1, 1, '45000', '50,000'] }).ok);
+  eq(T2.parseLine('fuel station 750x750 d400 qty 1').price, 50000); eq(T2.priceOf('fuel', 's750', 0), null, 'fuel: only C250 / D400');
+  eq(T2.removeListSize('solid', 's600'), false, 'printed sizes cannot be removed');
+  ok(T2.removeListSize('solid', 's650')); ok(/not in the Solid Top MHC price list/.test(T2.parseLine('solid top 650x650 b125 qty 3').error));
+  eq(TD.findRow('solid', 's650'), null, 'the shared copy is untouched');
+});
 await test('Excel: US$ export quotation has US$ prices, no GST rows, and says GST not applicable', async () => {
   const x = await makeXlsx('QTN_usd.xlsx', [...FOUR, 'chamber 1000x1000x600 two sided b125 price 45000 qty 2'], undefined, 'usd', { ...FIELDS, usdRate: '88.5' });
   const ws = x.ws, at = x.totalRowsAt;

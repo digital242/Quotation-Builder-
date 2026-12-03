@@ -167,6 +167,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue)}
 .drive-badge.on{background:#E9F6EF;color:var(--green)}
 .drive-in{padding:14px;display:flex;flex-direction:column;gap:10px}
 details.more .drive-in .form-grid{padding:0}
+.ns-prices{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.ns-prices .fld label{font-size:12.5px}
+.ns-prices .ns-head{grid-column:1/-1;font-size:13px;font-weight:700;margin-top:4px}
+.ns-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ns-list li{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px}
+.ns-list li b{display:block}
+.ns-list li small{color:var(--muted)}
 .drive-act{justify-content:flex-end}
 .drive-status{margin:0;font-size:13px;color:var(--muted)}
 .drive-status.ok{color:var(--green);font-weight:600}
@@ -615,6 +622,23 @@ dialog.pv::backdrop{background:rgba(27,42,74,.55)}
             </ol>
             <p class="hint">The app can only see files it creates itself. To keep one shared database, everyone should connect with the same company Google account.</p>
           </details>
+        </div>
+      </details>
+      <details class="more" id="sizesBox">
+        <summary>Price list: add a new size <span class="drive-badge" id="sizesBadge">None added</span></summary>
+        <div class="drive-in">
+          <p class="hint">Add a size that is not in the printed price list, with its prices. Once saved, it shows in the picker for that product, and typed lines and imported enquiries find it too. Leave a price empty for "on request". Added sizes are saved in this browser.</p>
+          <div class="form-grid ns-grid">
+            <div class="fld"><label for="ns_prod">Product</label><select id="ns_prod"></select></div>
+            <div class="fld"><label for="ns_shape">Shape</label><select id="ns_shape"><option>Square</option><option>Rectangular</option><option>Circular</option></select></div>
+            <div class="fld"><label for="ns_a" id="ns_aL">Size, mm</label><input id="ns_a" type="number" min="50" max="6000" inputmode="numeric"></div>
+            <div class="fld" id="ns_bF" hidden><label for="ns_b">Width, mm</label><input id="ns_b" type="number" min="50" max="6000" inputmode="numeric"></div>
+            <div class="fld" id="ns_owF" hidden><label for="ns_ow" id="ns_owL">Cover out to out, W mm</label><input id="ns_ow" type="number" min="50" max="6000" inputmode="numeric"></div>
+            <div class="fld" id="ns_olF" hidden><label for="ns_ol">Cover out to out, L mm</label><input id="ns_ol" type="number" min="50" max="6000" inputmode="numeric"></div>
+          </div>
+          <div class="ns-prices" id="ns_prices"></div>
+          <div><button type="button" class="btn btn-primary" id="ns_save">Save size to the price list</button></div>
+          <ul class="ns-list" id="ns_list" aria-label="Sizes you added"></ul>
         </div>
       </details>
     </section>
@@ -1844,6 +1868,55 @@ function buildWorkbook(ExcelJS,M,logos){
   return {wb,lastRow:r,firstItemRow:first,lastItemRow:lastItem,totalRowsAt:at};
 }
 
+/* ---- Sizes added in the app (not in the printed price list) ----
+   addListSize puts a new size with its prices into DATA, so the picker, typed lines and imports
+   find it like a printed size. The app saves the specs in this browser and adds them back on load. */
+const ADDABLE_PRODUCTS=['solid','hinged','tank','aw','fuel','recess','gully'];
+const USER_SIZES=new Set();
+function sizeIdOf(shape,dims){ return shape==='Circular' ? 'c'+dims[0] : shape==='Square' ? 's'+dims[0] : 'r'+dims[0]+'x'+dims[1]; }
+/* Load classes a product is priced in (tank: 500 kg only; fuel station: C250 / D400; recess and gully: no E600). */
+function loadsFor(prod){ return prod==='tank' ? [0] : prod==='fuel' ? [3,4] : (prod==='gully'||prod==='recess') ? [0,1,2,3,4] : [0,1,2,3,4,5]; }
+function isUserSize(prod,id){ return USER_SIZES.has(prod+'|'+id); }
+function addListSize(spec){
+  const bad=error=>({ok:false,error});
+  spec=spec||{};
+  const prod=spec.prod; if(!ADDABLE_PRODUCTS.includes(prod)) return bad('Pick the product.');
+  const shape=spec.shape; if(!SHAPES.includes(shape)) return bad('Pick the shape.');
+  const mm=v=>{ const n=Math.round(+v); return n>=50 && n<=6000 ? n : null; };
+  const a=mm(spec.a), b=shape==='Rectangular' ? mm(spec.b) : a;
+  if(!a || !b) return bad(shape==='Rectangular' ? 'Enter the length and width in mm (50 to 6000).' : shape==='Circular' ? 'Enter the diameter in mm (50 to 6000).' : 'Enter the size in mm (50 to 6000).');
+  if(shape==='Rectangular' && a===b) return bad('Length and width are the same: pick Square.');
+  const dims = shape==='Circular' ? [a] : shape==='Square' ? [a,a] : [a,b];
+  const id=sizeIdOf(shape,dims);
+  const sz = shape==='Circular' ? a+' mm dia' : a+' × '+b+' mm';
+  if(findRow(prod,id) || (shape==='Rectangular' && findRow(prod,'r'+b+'x'+a))) return bad(sz+' is already in the '+DATA[prod].name+' price list.');
+  const money=v=>{ if(v===undefined||v===null||String(v).trim()==='') return null; const n=+String(v).replace(/[,\s₹]/g,''); return n>0 && n<1e8 ? Math.round(n*100)/100 : NaN; };
+  const ls=loadsFor(prod);
+  const prices=arr=>{ const out=[null,null,null,null,null,null]; for(const i of ls){ const v=money(arr&&arr[i]); if(Number.isNaN(v)) return null; out[i]=v; } return out; };
+  let p, q=null, oto=null;
+  if(prod==='tank'){ const v=money(spec.p&&spec.p[0]); if(Number.isNaN(v)) return bad('A price is not a number. Leave a box empty for "on request".'); p=[v]; }
+  else { p=prices(spec.p); if(!p) return bad('A price is not a number. Leave a box empty for "on request".'); }
+  if(prod==='gully'){
+    q=prices(spec.q); if(!q) return bad('A price is not a number. Leave a box empty for "on request".');
+    const ow=mm(spec.ow), ol = shape==='Circular' ? ow : mm(spec.ol);
+    if(!ow || !ol) return bad('Enter the cover out-to-out size in mm (it prints for gully covers without frame).');
+    oto = shape==='Circular' ? {d:ow} : [ow,ol];
+  }
+  if(![...p,...(q||[])].some(v=>v!==null)) return bad('Enter at least one price.');
+  const label = (shape==='Circular' ? a+' mm' : a+' x '+b+' mm')+(oto ? ' (cover '+(oto.d ? oto.d+' round' : oto[0]+' x '+oto[1])+')' : '');
+  const row = prod==='gully' ? [id,label,dims,p,q] : [id,label,dims,p];
+  (DATA[prod].shapes[shape] = DATA[prod].shapes[shape] || []).push(row);
+  if(oto) GULLY_OTO[id]=oto;
+  USER_SIZES.add(prod+'|'+id);
+  return {ok:true,id,row,spec:{prod,shape,a,b:shape==='Rectangular'?b:null,ow:oto?(oto.d||oto[0]):null,ol:oto&&!oto.d?oto[1]:null,p,q}};
+}
+function removeListSize(prod,id){
+  if(!isUserSize(prod,id)) return false;
+  for(const sh of SHAPES){ const rows=DATA[prod].shapes[sh]; if(!rows) continue; const i=rows.findIndex(r=>r[0]===id); if(i>=0) rows.splice(i,1); }
+  delete GULLY_OTO[id]; USER_SIZES.delete(prod+'|'+id);
+  return true;
+}
+
 /* ---- Client data: one row per quoted product, for the Excel export and each client's Google Sheet ---- */
 const CLIENT_DATA_HEAD=['Date','Quotation ref','Client name','City','Product','Size','Load class','Qty','Discount %','Net rate /pc','Value (excl. GST)','Quote value (incl. GST)','Currency'];
 function clientDataRows(M,city){
@@ -1893,7 +1966,7 @@ function buildClientDataWorkbook(ExcelJS,rows){
   return wb;
 }
 
-return {CLIENT_DATA_HEAD,clientDataRows,parseCsv,csvLine,mergeClientRows,buildClientDataWorkbook,LOADS,DATA,FLAGS,PRODUCTS,SHAPES,LOAD_CODE,LOAD_PRINT,PRINT_NAME,GROUP_TITLE,GROUP_NOTE,NOTE_MHC,NOTE_GRATING,GULLY_OTO,DEFAULT_FIELDS,CUSTOMER_KEYS,COLW,NUMFMT,
+return {ADDABLE_PRODUCTS,loadsFor,isUserSize,addListSize,removeListSize,sizeIdOf,CLIENT_DATA_HEAD,clientDataRows,parseCsv,csvLine,mergeClientRows,buildClientDataWorkbook,LOADS,DATA,FLAGS,PRODUCTS,SHAPES,LOAD_CODE,LOAD_PRINT,PRINT_NAME,GROUP_TITLE,GROUP_NOTE,NOTE_MHC,NOTE_GRATING,GULLY_OTO,DEFAULT_FIELDS,CUSTOMER_KEYS,COLW,NUMFMT,
   netPrice,findRow,checkLine,enquiryLines,isCic,FUEL_INFO,isMulti,multiBase,multiUplift,MULTI_UPLIFT,kindOf,isChamber,thickOf,rateHeight,DRAIN_CHANNEL,channelKey,channelRow,GRATING_EXTRA_PC,regionOfCity,gratingExtra,groupTitleTail,groupNote,customRate,customQtyBasis,customListPrice,GRATING_RATE_M2,GRATING_CHQ_RATE_M2,L_ANGLE_RATE_M,L_ANGLE_SECTIONS,angleSecText,teethInfo,teethOf,CLOSE_TEETH_SIZES,grateText,CUSTOM_KINDS,CUSTOM_DEFAULT_NAME,coversOf,allowedFrames,serialOf,lcFirst,isLoadIdx,isTwin,isTwinItem,priceOf,normFrame,listFrame,isManual,listPrice,unitPrice,pctOf,depthOf,itemDisc,itemSizeText,itemLoadText,itemLoadPrint,finishText,customName,groupTitle,FRAME_LABEL,usdRateOf,fmtUS,usd2,pctLabel,modeOf,linePrice,money,moneyShort,NUMFMT_USD,itemKey,groupKey,flagFor,gullyOTO,inchesOf,sizeText,loadText,loadPrint,productLabel,specText,
   defaultWording,wordingOf,TRANSPORT_MODES,PAY_PRESETS,transportText,paySlabsOf,slabTotal,slabProblem,paymentLines,fmtIN,rupees,rupees2,round2,ddmmyyyy,fyOf,pad3,todayISO,refNo,parseLine,describeParsed,matchSize,
   totals,autoSubject,introText,buildModel,whatsappText,wrapLines,rowHeightFor,buildWorkbook,stripB64,
@@ -1916,6 +1989,9 @@ const store={
   set(k,v){ try{ window.localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; } }
 };
 const K_QUOTE='td_quote_v2', K_FIELDS='td_qtn_fields';
+/* Sizes added in the app: put them back into the price list before the saved quote is read. */
+const K_SIZES='td_added_sizes';
+let addedSizes=(store.get(K_SIZES)||[]).filter(sp=>sp && T.addListSize(sp).ok);
 
 /* ---------- Icons (40x40, 1.8 stroke, currentColor) ---------- */
 const svgI=(body)=>'<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -2218,8 +2294,9 @@ function sizeMain(row){
   const d=row[2]; return d.length===1?'Ø '+d[0]:d[0]+' × '+d[1];
 }
 function sizeSub(row){
-  if(P.prod==='gully'){ const d=row[2]; return 'opening '+(d.length===1?'Ø '+d[0]:d[0]+' × '+d[1]); }
-  return inchSub(row);
+  const added=T.isUserSize(P.prod,row[0]);
+  if(P.prod==='gully'){ const d=row[2]; return 'opening '+(d.length===1?'Ø '+d[0]:d[0]+' × '+d[1])+(added?' · added':''); }
+  return added ? 'added size' : inchSub(row);
 }
 function coverSVG(){
   const blue='#2C4474', yellow='#FECB00', tint='#FFFFFF';
@@ -3087,6 +3164,69 @@ $('#btnDownload').addEventListener('click',()=>download());
 fillForm();
 renderCustPick('');
 renderDrive();
+/* ---------- Price list: add a new size ----------
+   The size and its prices go into the price list in this browser; the picker, typed lines and
+   imports use it straight away. Saved as specs under K_SIZES and added back on every load. */
+const nsEl=id=>document.getElementById(id);
+nsEl('ns_prod').innerHTML=T.ADDABLE_PRODUCTS.map(k=>'<option value="'+k+'">'+esc(T.DATA[k].name)+'</option>').join('');
+function nsRenderForm(){
+  const prod=nsEl('ns_prod').value, shape=nsEl('ns_shape').value, g=prod==='gully';
+  nsEl('ns_aL').textContent = shape==='Rectangular' ? 'Length, mm' : shape==='Circular' ? 'Diameter, mm' : 'Size, mm';
+  nsEl('ns_bF').hidden = shape!=='Rectangular';
+  nsEl('ns_owF').hidden = !g; nsEl('ns_olF').hidden = !g || shape==='Circular';
+  nsEl('ns_owL').textContent = shape==='Circular' ? 'Cover out to out, dia mm' : 'Cover out to out, W mm';
+  const ls=T.loadsFor(prod), keep={};
+  for(const el of document.querySelectorAll('#ns_prices input')) keep[el.id]=el.value;
+  const box=(id,lab)=>'<div class="fld"><label for="'+id+'">'+esc(lab)+'</label><input id="'+id+'" type="number" min="0" step="any" inputmode="decimal" placeholder="On request" value="'+esc(keep[id]||'')+'"></div>';
+  const cap=i=>prod==='tank' ? '500 kg, ₹' : T.LOADS[i].cap+', ₹';
+  nsEl('ns_prices').innerHTML = g
+    ? '<span class="ns-head">With frame, ₹ per piece</span>'+ls.map(i=>box('ns_p'+i,cap(i))).join('')+'<span class="ns-head">Without frame (in-built beam), ₹ per piece</span>'+ls.map(i=>box('ns_q'+i,cap(i))).join('')
+    : '<span class="ns-head">Price per piece (MRP, excl. GST)</span>'+ls.map(i=>box('ns_p'+i,cap(i))).join('');
+}
+function nsSpecText(sp){
+  const sz = sp.shape==='Circular' ? sp.a+' mm dia' : sp.a+' × '+(sp.b||sp.a)+' mm';
+  const ls=T.loadsFor(sp.prod);
+  const pr=(arr,lead)=>{ const parts=ls.filter(i=>arr&&arr[i]!=null).map(i=>(sp.prod==='tank'?'500 kg':T.LOAD_CODE[i])+' '+T.rupees(arr[i])); return parts.length?(lead||'')+parts.join(', '):''; };
+  return {name:T.DATA[sp.prod].name+' · '+sz, prices:[pr(sp.p, sp.prod==='gully'?'With frame: ':''), sp.prod==='gully'?pr(sp.q,'Without frame: '):''].filter(Boolean).join(' · ')};
+}
+function nsRenderList(){
+  nsEl('sizesBadge').textContent = addedSizes.length ? plural(addedSizes.length,'size added','sizes added') : 'None added';
+  nsEl('sizesBadge').className='drive-badge'+(addedSizes.length?' on':'');
+  nsEl('ns_list').innerHTML = addedSizes.map((sp,i)=>{ const t=nsSpecText(sp);
+    return '<li><span><b>'+esc(t.name)+'</b><small>'+esc(t.prices)+'</small></span><button type="button" class="btn-link" data-ns-del="'+i+'">Delete</button></li>'; }).join('');
+}
+nsEl('ns_prod').addEventListener('change',nsRenderForm);
+nsEl('ns_shape').addEventListener('change',nsRenderForm);
+nsEl('ns_save').addEventListener('click',()=>{
+  const prod=nsEl('ns_prod').value, ls=T.loadsFor(prod), val=id=>{ const el=nsEl(id); return el?el.value:''; };
+  const p=[null,null,null,null,null,null], q=[null,null,null,null,null,null];
+  for(const i of ls){ p[i]=val('ns_p'+i); q[i]=val('ns_q'+i); }
+  const spec={prod,shape:nsEl('ns_shape').value,a:val('ns_a'),b:val('ns_b'),ow:val('ns_ow'),ol:val('ns_ol'),p:prod==='tank'?[p[0]]:p,q:prod==='gully'?q:null};
+  const r=T.addListSize(spec);
+  if(!r.ok){ toast(r.error,true); return; }
+  addedSizes.push(r.spec);
+  if(!store.set(K_SIZES,addedSizes)) toast('Saved for this session only. This browser is blocking storage.',true);
+  for(const id of ['ns_a','ns_b','ns_ow','ns_ol']) nsEl(id).value='';
+  for(const el of document.querySelectorAll('#ns_prices input')) el.value='';
+  nsRenderList();
+  // show it in the picker straight away
+  const f=T.findRow(prod,r.id); P.prod=prod; P.shape=f.shape; P.id=r.id; P.frame=null; P.price='';
+  renderPicker();
+  toast(nsSpecText(r.spec).name+' added to the price list. It is selected in the picker now.');
+});
+nsEl('ns_list').addEventListener('click',e=>{
+  const b=e.target.closest('[data-ns-del]'); if(!b) return;
+  const sp=addedSizes[+b.dataset.nsDel]; if(!sp) return;
+  const dims = sp.shape==='Circular' ? [sp.a] : sp.shape==='Square' ? [sp.a,sp.a] : [sp.a,sp.b];
+  const id=T.sizeIdOf(sp.shape,dims);
+  if(Q.items.some(it=>it.prod===sp.prod && it.id===id)){ toast('This size is in the current quotation. Remove it from the quotation first.',true); return; }
+  if(!window.confirm('Delete '+nsSpecText(sp).name+' from the price list?')) return;
+  T.removeListSize(sp.prod,id);
+  addedSizes.splice(+b.dataset.nsDel,1); store.set(K_SIZES,addedSizes);
+  nsRenderList(); renderPicker();
+  toast(nsSpecText(sp).name+' deleted from the price list.');
+});
+nsRenderForm(); nsRenderList();
 if(driveOn() && String(F.driveClientId||'').trim()) loadGIS().catch(()=>{});
 renderPicker(); renderSummary(); renderRef();
 window.__tdApp={Q,F,P,addFromText,download,model};

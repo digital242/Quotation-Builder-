@@ -53,7 +53,8 @@ function fakeDrive() {
   return { files, calls, handle, path, failOnce: (k = 1) => { failNext = k; } };
 }
 
-const browser = await chromium.launch();
+// use Playwright's own browser, or the machine's one when that version isn't installed
+const browser = await chromium.launch(fs.existsSync(chromium.executablePath()) || !fs.existsSync('/opt/pw-browsers/chromium') ? {} : { executablePath: '/opt/pw-browsers/chromium' });
 async function newPage(drive) {
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
   await ctx.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ body: EXCELJS_JS, contentType: 'application/javascript' }));

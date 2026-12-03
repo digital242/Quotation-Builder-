@@ -30,7 +30,8 @@ await test('core: product rows picked out of a BOQ; item numbers stripped; wrapp
   ok(out.every(l => TD.checkLine(l).state === 'ready'), out.map(l => TD.checkLine(l).text).join(' / '));
 });
 
-const browser = await chromium.launch();
+// use Playwright's own browser, or the machine's one when that version isn't installed
+const browser = await chromium.launch(fs.existsSync(chromium.executablePath()) || !fs.existsSync('/opt/pw-browsers/chromium') ? {} : { executablePath: '/opt/pw-browsers/chromium' });
 async function newPage() {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ body: EXCELJS_JS, contentType: 'application/javascript' }));

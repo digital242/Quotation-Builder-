@@ -50,3 +50,11 @@ One-time setup (company Google account):
 The app only uses the `drive.file` permission, so it can see only the files and folders it creates.
 Everyone who connects with the same Google account shares one database.
 `tests/drive-tests.mjs` checks the folder and register logic against a stand-in Drive.
+
+## Adding a size that is not in the price list
+Open **Price list: add a new size** (below the Google Drive section), pick the product and shape,
+enter the size and the price per load class (empty = on request; water gully covers also need the
+cover out-to-out size and both with-frame and without-frame prices), and press **Save size to the
+price list**. The size then appears in the picker for that product (marked "added size"), and typed
+lines and imported enquiries find it too. Added sizes are kept in that browser and can be deleted
+from the same panel. Printed price-list sizes cannot be changed there.

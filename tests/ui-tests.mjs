@@ -22,7 +22,8 @@ async function test(name, fn) {
 const eq = (a, b, m) => { if (a !== b) throw new Error((m ? m + ': ' : '') + 'expected ' + JSON.stringify(b) + ', got ' + JSON.stringify(a)); };
 const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
 
-const browser = await chromium.launch({ executablePath: fs.existsSync('/opt/pw-browsers/chromium') ? undefined : undefined });
+// use Playwright's own browser, or the machine's one when that version isn't installed
+const browser = await chromium.launch(fs.existsSync(chromium.executablePath()) || !fs.existsSync('/opt/pw-browsers/chromium') ? {} : { executablePath: '/opt/pw-browsers/chromium' });
 async function newPage(opts = {}) {
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1440, height: 900 }, colorScheme: opts.colorScheme || 'light',
     acceptDownloads: true, reducedMotion: 'reduce' });
@@ -405,6 +406,36 @@ await test('UI: Net rate / MRP switch changes the quotation, not the total', asy
   ok(paper.includes('Less Discount @10%') && paper.includes('13,485.00'), 'preview shows MRP and the discount'); await page.click('#pvClose');
   await page.reload(); await page.waitForFunction(() => !!window.__tdApp);
   eq(await page.getAttribute('#showToggle', 'aria-checked'), 'true', 'choice is remembered');
+  eq(page.errors.length, 0, page.errors.join());
+  await ctx.close();
+});
+
+await test('UI: add a new size to the price list; it shows in the picker and stays after reload', async () => {
+  const { ctx, page } = await newPage();
+  await page.click('#sizesBox summary');
+  eq((await page.textContent('#sizesBadge')).trim(), 'None added');
+  await page.selectOption('#ns_prod', 'solid'); await page.selectOption('#ns_shape', 'Rectangular');
+  await page.fill('#ns_a', '1100'); await page.fill('#ns_b', '700');
+  await page.fill('#ns_p2', '21000'); await page.fill('#ns_p4', '36000');
+  await page.click('#ns_save');
+  ok((await lastToast(page)).includes('Solid Top MHC · 1100 × 700 mm added to the price list'), await lastToast(page));
+  eq((await page.textContent('#sizesBadge')).trim(), '1 size added');
+  eq(await page.getAttribute('[data-size="r1100x700"]', 'aria-pressed'), 'true', 'selected in the picker');
+  ok((await page.textContent('[data-size="r1100x700"]')).includes('added size'));
+  await page.click('[data-load="2"]'); eq(await page.textContent('#abAdd'), 'Add 1 to quote, ₹21,000');
+  ok(await page.isDisabled('[data-load="3"]'), 'empty price = on request');
+  await page.reload(); await page.waitForFunction(() => !!window.__tdApp);
+  await typeLines(page, ['solid top 1100x700 d400 qty 2']); await page.keyboard.press('Enter');
+  const M = await page.evaluate(() => window.__tdApp.model());
+  eq(M.groups[0].items[0].price, 36000); eq(M.groups[0].items[0].wording, '1100mm X 700mm');
+  // duplicates refused; cannot delete while in the quotation; then delete
+  await page.click('#sizesBox summary');
+  await page.selectOption('#ns_prod', 'solid'); await page.selectOption('#ns_shape', 'Square'); await page.fill('#ns_a', '600'); await page.fill('#ns_p0', '1');
+  await page.click('#ns_save'); ok((await lastToast(page)).includes('already in the Solid Top MHC price list'));
+  await page.click('[data-ns-del="0"]'); ok((await lastToast(page)).includes('Remove it from the quotation first'));
+  await page.click('#btnClear'); await page.click('[data-ns-del="0"]');
+  eq((await page.textContent('#sizesBadge')).trim(), 'None added');
+  eq(await page.locator('[data-size="r1100x700"]').count(), 0);
   eq(page.errors.length, 0, page.errors.join());
   await ctx.close();
 });
