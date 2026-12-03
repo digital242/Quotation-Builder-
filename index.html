@@ -6,6 +6,15 @@
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#2C4474">
 <title>THERMODRAIN Quotation Builder</title>
+<!-- installable app: manifest, icons, iPhone/iPad home-screen settings -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TD Quotes">
+<meta name="application-name" content="TD Quotes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&family=Carlito:wght@400;700&display=swap">
@@ -36,7 +45,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue)}
 .num{font-family:var(--f-cond);font-variant-numeric:tabular-nums}
 
 /* Header */
-.top{background:var(--blue);color:#fff;border-bottom:4px solid var(--yellow)}
+.top{background:var(--blue);color:#fff;border-bottom:4px solid var(--yellow);padding-top:env(safe-area-inset-top)}
+.install-btn{flex:none;align-self:center;border:1.5px solid #fff;background:transparent;color:#fff;border-radius:999px;padding:8px 14px;font:700 13px/1.2 var(--f-ui);cursor:pointer;white-space:nowrap}
+.install-btn:hover{background:#fff;color:var(--blue)}
+.ios-hint{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;background:#fff;color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 30px rgba(27,42,74,.2);padding:14px 16px;font-size:14px}
+.ios-hint button{float:right;margin-left:10px}
+@media (display-mode: standalone){ .install-btn{display:none!important} }
 .top-in{max-width:1440px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .plate{background:#fff;border-radius:12px;padding:6px 10px;display:flex;align-items:center;justify-content:center;min-height:52px;flex:none}
 .plate img{height:44px;width:auto;display:block}
@@ -390,6 +404,7 @@ dialog.pv::backdrop{background:rgba(27,42,74,.55)}
       <h1>Quotation builder</h1>
       <p>Price lists w.e.f. 28 Oct 2026, ex-works Panvel</p>
     </div>
+    <button type="button" class="install-btn" id="installBtn" hidden>Install app</button>
     <div class="ourref" aria-live="polite"><span>Our ref</span><strong id="hdrRef">—</strong></div>
   </div>
 </header>
@@ -3230,6 +3245,32 @@ nsRenderForm(); nsRenderList();
 if(driveOn() && String(F.driveClientId||'').trim()) loadGIS().catch(()=>{});
 renderPicker(); renderSummary(); renderRef();
 window.__tdApp={Q,F,P,addFromText,download,model};
+
+/* ---------- Installable app ----------
+   On the website (https), the page registers a service worker so it works offline once installed,
+   and shows an "Install app" button where the browser allows installing (Chrome, Edge, Android).
+   On iPhone/iPad, installing is done from Safari's Share menu, so the button shows how. */
+(function(){
+  const btn=$('#installBtn');
+  const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
+  if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+    window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+  }
+  if(standalone) return;
+  let deferred=null;
+  window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferred=e; btn.hidden=false; });
+  window.addEventListener('appinstalled',()=>{ deferred=null; btn.hidden=true; toast('Installed. Open "TD Quotes" from your home screen or apps.'); });
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  if(ios && /^https?:$/.test(location.protocol)) btn.hidden=false;
+  btn.addEventListener('click',async()=>{
+    if(deferred){ deferred.prompt(); const r=await deferred.userChoice.catch(()=>null); if(r&&r.outcome==='accepted'){ btn.hidden=true; } deferred=null; return; }
+    if(document.getElementById('iosHint')) return;
+    const d=document.createElement('div'); d.className='ios-hint'; d.id='iosHint'; d.setAttribute('role','dialog'); d.setAttribute('aria-label','Install the app');
+    d.innerHTML='<button type="button" class="btn-link">Close</button><b>Install on iPhone / iPad</b><br>In Safari, tap the <b>Share</b> button, then <b>Add to Home Screen</b>. The app then opens from your home screen like any other app.';
+    d.querySelector('button').addEventListener('click',()=>d.remove());
+    document.body.appendChild(d);
+  });
+})();
 })();
 </script>
 </body>

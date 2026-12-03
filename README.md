@@ -58,3 +58,13 @@ cover out-to-out size and both with-frame and without-frame prices), and press *
 price list**. The size then appears in the picker for that product (marked "added size"), and typed
 lines and imported enquiries find it too. Added sizes are kept in that browser and can be deleted
 from the same panel. Printed price-list sizes cannot be changed there.
+
+## Install as an app (phone, tablet, computer)
+The site is an installable web app (manifest.webmanifest, sw.js, icons/). Open the Netlify site:
+- **Android / Chrome / Edge:** press **Install app** in the header (or the browser's Install menu).
+- **iPhone / iPad:** in Safari, Share → **Add to Home Screen** (the Install app button explains this).
+
+It then opens from the home screen in its own window, as "TD Quotes". It works offline once opened
+(Google Drive saving needs a connection) and picks up a new version from the site automatically.
+Deploy all of: index.html, manifest.webmanifest, sw.js, netlify.toml, logos/, icons/.
+`tests/app-tests.mjs` checks the manifest, the offline worker and opening with the network off.
