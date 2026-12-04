@@ -4,7 +4,7 @@
    - Logos, icons and the libraries it loads (Excel, PDF reading, fonts): saved after first use and
      served from the saved copy, refreshed in the background.
    - Google sign-in and Google Drive are never cached. */
-const VERSION = 'td-app-v1';
+const VERSION = 'td-app-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './logos/thermodrain-logo.png', './logos/thermoset-logo.png',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 const LIBS = ['https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'];

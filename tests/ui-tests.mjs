@@ -440,6 +440,34 @@ await test('UI: add a new size to the price list; it shows in the picker and sta
   await ctx.close();
 });
 
+await test('UI: fits every screen size; finger-sized controls on touch screens', async () => {
+  const sizes = [[320, 640], [360, 740], [390, 844], [600, 960], [768, 1024], [740, 360], [1024, 768], [1280, 800], [1920, 1080], [2560, 1440]];
+  for (const [w, h] of sizes) {
+    const touch = w < 1024;
+    const { ctx, page } = await newPage({ viewport: { width: w, height: h } });
+    if (touch) { await ctx.close(); }
+    const c2 = touch ? await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: w < 900 }) : null;
+    const pg = touch ? await c2.newPage() : page;
+    if (touch) { await c2.route(/fonts\.|cdn\.|cdnjs/, r => r.abort()); await pg.goto(URL_); await pg.waitForFunction(() => !!window.__tdApp); }
+    await pg.fill('#quick', 'solid top 600x600 b125 qty 4 10% disc\nchamber 1000x1000x600 b125 price 45000 qty 2'); await pg.press('#quick', 'Enter');
+    await pg.evaluate(() => document.querySelectorAll('details.more').forEach(d => d.open = true));
+    const r = await pg.evaluate(({ w, touch }) => {
+      const out = { h: document.documentElement.scrollWidth - w, off: [], small: [] };
+      for (const e of document.querySelectorAll('body *')) {
+        if (e.offsetParent === null || e.closest('.mbar,.toasts,dialog,.sr-only')) continue;
+        const rc = e.getBoundingClientRect(); if (!rc.width) continue;
+        if (rc.right > w + 1 || rc.left < -1) out.off.push(e.id || e.className || e.tagName);
+        if (touch && /^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && !/checkbox|file/.test(e.type) && rc.height < 43.5) out.small.push((e.id || e.className || e.textContent.trim().slice(0, 15)) + ' ' + Math.round(rc.height));
+      }
+      return out;
+    }, { w, touch });
+    eq(r.h, 0, w + 'x' + h + ' scrolls sideways'); eq(r.off.slice(0, 5).join(', '), '', w + 'x' + h + ' off screen');
+    eq(r.small.slice(0, 6).join(', '), '', w + 'x' + h + ' controls smaller than a fingertip');
+    if (touch) { const fs = await pg.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#f_company')).fontSize)); ok(fs >= 16, 'inputs 16px+ so iPhone does not zoom: ' + fs); }
+    await (c2 || ctx).close();
+  }
+});
+
 await test('UI: Export client data (Excel) lists every quoted product for every client', async () => {
   const { ctx, page } = await newPage();
   await page.click('#custExport');

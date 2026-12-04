@@ -2,7 +2,7 @@
 <html lang="en-IN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#2C4474">
 <title>THERMODRAIN Quotation Builder</title>
@@ -17,7 +17,7 @@
 <meta name="application-name" content="TD Quotes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&family=Carlito:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Carlito:wght@400;700&display=swap">
 <script defer src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <style>
 :root{
@@ -25,8 +25,9 @@
   --blue:#2C4474;--blue-h:#3C5A96;--tint:#EAF0F9;--bg:#F4F7FC;--card:#FFFFFF;--border:#D3DCEA;
   --text:#1B2A4A;--muted:#5B6A86;--yellow:#FECB00;--red:#E73C26;--red-tint:#FDECE9;--green:#1F7A55;
   --r-card:14px;--r-ctl:10px;
-  --f-ui:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
-  --f-cond:'Barlow Semi Condensed','Arial Narrow',var(--f-ui);
+  /* Inter, with Arial as the fallback (also used while Inter loads or offline before it is saved) */
+  --f-ui:'Inter',Arial,'Helvetica Neue',Helvetica,sans-serif;
+  --f-cond:'Inter',Arial,'Helvetica Neue',Helvetica,sans-serif;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -51,7 +52,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue)}
 .ios-hint{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;background:#fff;color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 30px rgba(27,42,74,.2);padding:14px 16px;font-size:14px}
 .ios-hint button{float:right;margin-left:10px}
 @media (display-mode: standalone){ .install-btn{display:none!important} }
-.top-in{max-width:1440px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top-in{max-width:none;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .plate{background:#fff;border-radius:12px;padding:6px 10px;display:flex;align-items:center;justify-content:center;min-height:52px;flex:none}
 .plate img{height:44px;width:auto;display:block}
 .plate .wordmark{font:700 20px/1 var(--f-cond);color:var(--blue);letter-spacing:.02em}
@@ -64,7 +65,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue)}
 .ourref strong{font:600 16px/1.2 var(--f-cond);color:#fff;word-break:break-all}
 
 /* Layout */
-.layout{max-width:1440px;margin:0 auto;padding:20px;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+.layout{max-width:none;margin:0 auto;padding:20px;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
 .col-main{display:grid;gap:20px;min-width:0}
 .col-side{min-width:0}
 .card{background:var(--card);border:1px solid var(--border);border-top:3px solid var(--blue);border-radius:var(--r-card);padding:22px 24px;min-width:0}
@@ -309,6 +310,9 @@ fieldset.slabs legend{font-size:13.5px;font-weight:600;padding:0 4px}
 .adjust{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0 8px}
 .adjust .fld{flex-direction:row;align-items:center;gap:8px}
 .adjust .fld input{width:78px;min-height:38px;padding:6px 8px}
+.adjust .fld{flex-wrap:wrap;row-gap:6px}
+.adjust .fld label{white-space:nowrap}
+.adjust .fld .btn{white-space:nowrap}
 .switch{display:inline-flex;align-items:center;gap:10px;border:0;background:none;padding:4px 0;font-weight:600;font-size:14px}
 .switch .track{width:42px;height:24px;border-radius:12px;background:#B8C3D8;position:relative;transition:background .15s ease;flex:none}
 .switch .track::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s ease}
@@ -361,6 +365,92 @@ fieldset.slabs legend{font-size:13.5px;font-weight:600;padding:0 4px}
   .size b{font-size:16px}
   .seg{display:flex}
   .seg button{flex:1 1 auto}
+}
+
+/* ---------- Inter typography ---------- */
+body{font-feature-settings:'cv11','ss01';letter-spacing:-.003em}
+h1,h2,h3,.titles h1{letter-spacing:-.02em;font-weight:700}
+.card h2{font-size:clamp(20px,calc(15px + .5vw),24px)}
+.num,.size b,.load b,.addbar .price,.stepper input,.item .line .amt,.totals div span:last-child,.grand strong,.mbar .m-info strong,.ourref strong,.manual input{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.size b{font-size:16px;font-weight:600}
+.load b{font-size:15px}
+.addbar .price{font-size:26px}
+.stepper input{font-size:16px}
+.item .line .amt{font-size:16px}
+.totals div span:last-child{font-size:15px}
+.grand strong{font-size:28px}
+.mbar .m-info strong{font-size:20px}
+.ourref strong{font-size:15px;font-weight:600}
+.plate .wordmark{letter-spacing:0}
+.manual input{font-size:16px}
+.btn,.seg button,.prod b{letter-spacing:-.005em}
+
+/* ---------- Auto-adjust to the screen ----------
+   Spacing, the summary column and the title scale smoothly with the window width; big monitors
+   use more of the screen; tablets give the header room; phones held sideways get a compact
+   header and total bar; touch screens get finger-sized controls and 16px inputs (no zoom on iPhone);
+   notches and rounded corners are kept clear. */
+.layout{padding:clamp(12px,1.6vw,28px);gap:clamp(12px,1.5vw,26px);grid-template-columns:minmax(0,1fr) clamp(380px,30vw,480px)}
+.col-main{gap:clamp(12px,1.5vw,26px)}
+.card{padding:clamp(16px,1.7vw,28px) clamp(16px,1.9vw,30px)}
+.titles h1{font-size:clamp(20px,calc(14px + 1vw),30px)}
+.top-in,.layout{padding-left:max(clamp(12px,1.6vw,28px),env(safe-area-inset-left));padding-right:max(clamp(12px,1.6vw,28px),env(safe-area-inset-right))}
+/* the app uses the full width of the window: product cards and size buttons add columns as it widens */
+.prod-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+@media (min-width:1800px){ .layout{grid-template-columns:minmax(0,1fr) clamp(420px,24vw,560px)} }
+@media (max-width:700px){ .prod-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (min-width:2200px){ body{font-size:16px} }
+@media (max-width:1039px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .mbar{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+}
+@media (max-width:900px){
+  .ourref{text-align:left;flex-basis:100%}
+}
+@media (max-width:700px){
+  .qa-box textarea{min-height:158px} /* room for the example lines above the Add button */
+}
+@media (max-width:380px){
+  .qa-box textarea{min-height:186px}
+  .ourref strong{font-size:clamp(13px,4.2vw,16px);word-break:normal;overflow-wrap:anywhere}
+}
+@media (max-width:420px){
+  .prod-grid{gap:8px}
+  .load-grid{gap:6px}
+}
+/* phones held sideways and other short screens */
+@media (max-height:520px) and (orientation:landscape){
+  .top-in{padding-top:6px;padding-bottom:6px;gap:10px}
+  .plate{min-height:36px;padding:3px 8px}
+  .plate img{height:28px}
+  .titles h1{font-size:20px}
+  .titles p,.ourref span{display:none}
+  .ourref{flex-basis:auto;text-align:right}
+  .ourref strong{font-size:14px}
+  .install-btn{padding:6px 12px}
+  .mbar{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+  .mbar .m-info span{display:inline;margin-right:8px}
+  .mbar .m-info strong{font-size:18px}
+  body{padding-bottom:64px}
+  .toasts{bottom:72px}
+}
+/* touch screens: finger-sized controls; 16px text in boxes so iPhone does not zoom in */
+@media (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,1em)}
+  .stepper.sm button{width:44px;height:44px}
+  .stepper.sm input{height:44px;width:54px}
+  .item .disc input,.item .pin{min-height:44px;width:68px}
+  .item .disc input.pin{width:110px}
+  .item .rm,.slab .rm{width:44px;height:44px}
+  .presets button{min-height:44px;padding:8px 14px}
+  .btn-link{min-height:44px;padding:10px 6px}
+  .btn{min-height:44px}
+  .seg button{min-height:44px}
+  .stepper button{width:44px;height:44px}
+  .stepper input{height:44px}
+  #quickAdd{min-height:44px;padding-left:18px;padding-right:18px}
+  .slab input,.slab select,.fld input,.fld select{min-height:44px}
+  .slab-foot .btn,.adjust .fld .btn.sm,.adjust .fld input,.item input{min-height:44px}
 }
 
 /* Toasts */
